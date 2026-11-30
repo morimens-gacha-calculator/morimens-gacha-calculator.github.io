@@ -216,6 +216,6 @@ pulls held that day run out, characters first, then wheels. Character banners sh
 guarantee, and wheel banners likewise, so the state carried from banner to banner is the pulls spent,
 both pity states and whether everything so far went to plan. A met goal leaves its pity at the
 start; running out leaves it where it was. The answer: the chance of the whole plan and of each
-banner, the pulls spent on average, and the pulls left each day (middle outcome and 8 in 10). It
+banner, the pulls spent on average, and the pulls left each day (the middle outcome, and what 9 players in 10 have at least). It
 runs in a worker (`plan.worker.js`). Links keep a plan in `#r=…`. `tests/reruns.test.js` checks it
 against the banner engine and a slow pull-by-pull chain.

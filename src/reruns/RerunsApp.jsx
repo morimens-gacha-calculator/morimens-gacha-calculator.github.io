@@ -250,7 +250,7 @@ function AnswerCard({ plan, query, result, busy, banks, today }) {
         <dl className="s-stats">
           <div className="s-stat"><dt>{R.statFirst(fmtDate(dateOf(query.first), L))}</dt><dd>{int(banks[query.first], L)}</dd></div>
           <div className="s-stat"><dt>{R.statNothing(fmtDate(dateOf(DAYS - 1), L))}</dt><dd>{int(bankEnd, L)}</dd></div>
-          {copies > 0 && lastDay && <div className="s-stat"><dt>{R.statLeft(fmtDate(dateOf(DAYS - 1), L))}</dt><dd>{int(lastDay.p50, L)}</dd><span className="s-stat-sub">{R.range(int(lastDay.p10, L), int(lastDay.p90, L))}</span></div>}
+          {copies > 0 && lastDay && <div className="s-stat"><dt>{R.statLeft(fmtDate(dateOf(DAYS - 1), L))}</dt><dd>{int(lastDay.p50, L)}</dd><span className="s-stat-sub">{R.nineLeft(int(lastDay.p10, L))}</span></div>}
         </dl>
       )}
       {result && <BankChart query={query} result={result} banks={banks} today={today} />}
@@ -293,8 +293,8 @@ function BankChart({ query, result, banks, today }) {
       { label: R.lineNothing, data: at((_, x) => banks[x]), borderColor: Cs.tick, borderDash: [5, 4], borderWidth: 1.5, pointRadius: 0, stepped: "middle" },
     ];
     if (planned) datasets.push(
-      { label: R.lineLow, data: at((i) => result.days[i].p10), borderWidth: 0, pointRadius: 0, stepped: "middle", fill: false },
-      { label: R.lineBand, data: at((i) => result.days[i].p90), borderWidth: 0, pointRadius: 0, stepped: "middle", fill: "-1", backgroundColor: Cs.fill },
+      // what 9 players in 10 have at least, under the middle outcome (as the other pages' "9 in 10")
+      { label: R.lineNine, data: at((i) => result.days[i].p10), borderColor: Cs.series[1], backgroundColor: Cs.series[1], borderWidth: 1.5, pointRadius: 0, stepped: "middle" },
       { label: R.lineMedian, data: at((i) => result.days[i].p50), borderColor: Cs.line, backgroundColor: Cs.line, borderWidth: 2.5, pointRadius: 0, stepped: "middle" },
     );
     return { Cs, datasets, min: xs[0], max: xs[xs.length - 1] };
@@ -315,14 +315,12 @@ function BankChart({ query, result, banks, today }) {
             },
             plugins: {
               rrToday: { day: today >= data.min && today <= data.max ? today : null, label: R.today, color: data.Cs.tick, font: getComputedStyle(document.documentElement).getPropertyValue("--font") || "system-ui, sans-serif" },
-              legend: { display: true, position: "bottom", labels: { boxWidth: 14, boxHeight: 3, color: data.Cs.tick, filter: (it) => it.text !== R.lineLow } },
+              legend: { display: true, position: "bottom", labels: { boxWidth: 14, boxHeight: 3, color: data.Cs.tick } },
               tooltip: {
-                filter: (it) => it.dataset.label !== R.lineLow,
                 callbacks: {
                   title: (it) => { const x = it[0]?.parsed.x; return `${fmtDate(dateOf(x), L, true)} · ${CHARACTERS[x]}`; },
                   label: (c) => {
                     const i = c.dataIndex;
-                    if (c.dataset.label === R.lineBand) return R.range(int(result.days[i].p10, L), int(result.days[i].p90, L));
                     return `${c.dataset.label}: ${int(c.parsed.y, L)}`;
                   },
                 },
@@ -490,7 +488,7 @@ function CompactPlan({ plan, query, result, banks }) {
 //   • 13 Dec GHelot: E1 → E3
 //   • 15 Dec GDoll: E0 → OE, wheel None → E0
 //   Average cost: 504 pulls
-//   Left on 3 Jan: 731 pulls (8 in 10: 600 to 850)
+//   Left on 3 Jan: 731 pulls (9 in 10 players have at least 600)
 export function rerunsShare(plan, query, result, income, today, T) {
   const R = T.reruns, S = R.share;
   const L = T.numberLocale;
@@ -505,7 +503,7 @@ export function rerunsShare(plan, query, result, income, today, T) {
   setup.push(...planLines(plan, T));
   const last = result?.days?.[result.days.length - 1];
   const headline = copies && result ? S.headline(pct(result.chance, L), int(copies, L)) : S.headlineNone(int(banks[DAYS - 1], L), end);
-  const extra = copies && result && last ? [S.cost(int(result.spent, L)), S.left(end, int(last.p50, L), int(last.p10, L), int(last.p90, L))] : [];
+  const extra = copies && result && last ? [S.cost(int(result.spent, L)), S.left(end, int(last.p50, L), int(last.p10, L))] : [];
   return {
     title: headline,
     detail: extra.join(" · ") || S.noPlan,
