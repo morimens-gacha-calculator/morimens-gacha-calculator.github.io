@@ -57,6 +57,9 @@ export default function NumberInput({ value, onChange, min = 0, max = Infinity, 
       }}
       onKeyDown={expr ? (e) => { if (e.key === "Enter") settle(); } : undefined}
       onBlur={() => {
+        // Alt-tab or another tab: the window lost focus, not the field. Keep the sum as typed (the
+        // browser gives the field its focus back on return), so you can go and look up numbers.
+        if (expr && (!document.hasFocus() || document.hidden)) return;
         editing.current = false;
         setFocused(false);
         settle();
