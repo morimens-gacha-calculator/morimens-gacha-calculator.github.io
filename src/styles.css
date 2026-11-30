@@ -1286,3 +1286,10 @@ select.rr-small { padding: 0 22px 0 10px; }
   .rr-mt-lv { font-size: 12.5px; padding: 0 5px 5px; }
   .rr-mt .rr-date { font-size: 11px; padding: 0 4px; }
 }
+
+/* A number field that takes arithmetic (NumberInput with expr): what it comes to, at its end */
+.expr-field { position: relative; display: block; min-width: 0; }
+.expr-field > input { width: 100%; }
+.expr-field > input.has-preview { padding-right: 84px; }
+.expr-preview { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.expr-preview.is-bad { color: var(--err); }
