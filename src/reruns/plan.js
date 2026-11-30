@@ -44,42 +44,43 @@ export const defaultPlan = () => ({
 });
 
 // ── What you hold each day ──
-// Income from the Pull income page: a source that comes every N days comes on the first rerun day
-// and every N days before and after it (daily ones every day). Only what comes after today is
-// added: what came until today is in the bank you typed. Standard pulls aren't counted.
-const timesBetween = (from, to, every) => Math.max(0, Math.floor(to / every) - Math.floor(from / every));
+// Every day can be planned, whatever the date; only income follows it. The bank you type is what
+// you hold before today's income: income from the Pull income page is counted from today on,
+// today's included. A source that comes every N days comes on 30 Nov and every N days before and
+// after it (daily ones every day). The rewards you tick come on their day, whenever that is (if
+// you already have them, they're in your bank: untick them). Standard pulls aren't counted.
+const timesBetween = (from, to, every) => Math.max(0, Math.floor(to / every) - Math.floor((from - 1) / every)); // days ≡ 0 (mod every) in from…to
 export function bankByDay(plan, income, today) {
   const start = plan.pulls + plan.silver / SILVER_PER_PULL;
   const rows = income.rows.filter((r) => r.on && r.days >= 1);
   const gifts = ONE_OFFS.filter((o) => plan.oneOffs[o.key]);
   return CHARACTERS.map((_, day) => {
-    if (day < today) return null;
     let bank = start;
     for (const r of rows) bank += timesBetween(today, day, r.days) * (r.limited + r.silver / SILVER_PER_PULL);
-    for (const g of gifts) if (g.day > today && g.day <= day) bank += g.pulls + g.silver / SILVER_PER_PULL;
+    for (const g of gifts) if (g.day <= day) bank += g.pulls + g.silver / SILVER_PER_PULL;
     return bank;
   });
 }
 
 // ── The plan ──
 // Your level before a banner: what you have now, or what you plan to have from an earlier rerun
-// of the same character that hasn't ended
-export function levelBefore(plan, kind, day, today) {
+// of the same character
+export function levelBefore(plan, kind, day) {
   const name = CHARACTERS[day];
   let lv = plan.now[kind][name] ?? 0;
-  for (let i = Math.max(0, today); i < day; i++) if (CHARACTERS[i] === name) lv = Math.max(lv, plan.goals[i][kind]);
+  for (let i = 0; i < day; i++) if (CHARACTERS[i] === name) lv = Math.max(lv, plan.goals[i][kind]);
   return lv;
 }
-export const copiesOn = (plan, kind, day, today) => (day < today ? 0 : Math.max(0, plan.goals[day][kind] - levelBefore(plan, kind, day, today)));
+export const copiesOn = (plan, kind, day) => Math.max(0, plan.goals[day][kind] - levelBefore(plan, kind, day));
 
-// The engine's question: the days still to come, their banners in order, the pity now
+// The engine's question: the days, their banners in order, the pity now
 export function planQuery(plan, income, today) {
   const banks = bankByDay(plan, income, today);
-  const first = Math.max(0, today);
+  const first = 0;
   const days = [], banners = [];
   for (let day = first; day < DAYS; day++) {
     days.push({ bank: banks[day] });
-    for (const kind of KINDS) banners.push({ day: day - first, type: kind, copies: copiesOn(plan, kind, day, today), at: day });
+    for (const kind of KINDS) banners.push({ day: day - first, type: kind, copies: copiesOn(plan, kind, day), at: day });
   }
   const p = plan.pity;
   return { first, days, banners, start: { char: stateIndex(p.char.k, p.char.l), wheel: stateIndex(p.wheel.k, p.wheel.l) } };

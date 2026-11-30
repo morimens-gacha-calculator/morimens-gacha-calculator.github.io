@@ -116,46 +116,51 @@ import { CHARACTERS, CODE_PATTERN, NAMES, bankByDay, cleanPlan, copiesOn, dateOf
 test("the days: 30 Nov to 3 Jan, Tulu first and last", () => {
   assert.equal(CHARACTERS.length, 35);
   assert.equal(NAMES.length, 34);
-  assert.equal(dayOf(new Date(2026, 10, 30, 23, 59)), 0);
-  assert.equal(dayOf(new Date(2026, 10, 27)), -3);
+  assert.equal(dateOf(0).toDateString(), new Date(2026, 10, 30).toDateString());
   assert.equal(dateOf(34).toDateString(), new Date(2027, 0, 3).toDateString());
   assert.equal(dateOf(0).getDay(), 1); // a Monday: the calendar starts its weeks there
 });
 
-test("what you hold: income after today, on its days, and the event's gifts", () => {
+test("what you hold: the bank, income from today on (today's included), the rewards ticked", () => {
   const plan = { ...defaultPlan(), pulls: 100, silver: 1000 };
-  const banks = bankByDay(plan, defaultIncome(), -3); // typed in on 27 Nov
-  // 28–30 Nov: dailies 3 × 100 silver; on the 30th weekly 500 silver, the 28-day sources
-  // (32 limited + 1,880 silver, and 1,000 silver from the modes), D-Tide 2,400 silver,
-  // and Sleepless Oath's 300 (the only reward counted at first)
-  assertClose(banks[0], 105 + 1.5 + 2.5 + 46.4 + 12 + 300, 1e-9, "30 Nov");
-  assertClose(banks[34], 105 + 18.5 + 12.5 + 92.8 + 36 + 300, 1e-9, "3 Jan");
-  // with Echoed Pilgrimage too: 105 pulls + 2,260 silver more
-  const both = bankByDay({ ...plan, oneOffs: { ...plan.oneOffs, pilgrimage: true } }, defaultIncome(), -3);
+  // planned on 30 Nov: one day of dailies (100 silver), weekly 500 silver, the 28-day sources
+  // (32 limited + 1,880 silver, and 1,000 silver from the modes), D-Tide 2,400 silver and
+  // Sleepless Oath's 300 (the only reward ticked at first)
+  const banks = bankByDay(plan, defaultIncome(), 0);
+  assertClose(banks[0], 105 + 0.5 + 2.5 + 46.4 + 12 + 300, 1e-9, "30 Nov");
+  // 3 Jan: 35 days of dailies, 5 weeklies, the 28-day sources twice, D-Tide three times
+  assertClose(banks[34], 105 + 17.5 + 12.5 + 92.8 + 36 + 300, 1e-9, "3 Jan");
+  assertClose(banks[7] - banks[6], 0.5 + 2.5, 1e-12, "7 Dec: a daily and the weekly");
+  // planned on 27 Nov: the dailies of 27–29 Nov too
+  assertClose(bankByDay(plan, defaultIncome(), -3)[0] - banks[0], 1.5, 1e-9, "from 27 Nov");
+  // planned on 5 Dec: no income before it, but every day still has a bank and the rewards count
+  const later = bankByDay(plan, defaultIncome(), 5);
+  assertClose(later[0], 105 + 300, 1e-9, "30 Nov, planned on 5 Dec");
+  assertClose(later[4], 105 + 300, 1e-9);
+  assertClose(later[5], 105 + 300 + 0.5, 1e-9, "5 Dec: that day's dailies");
+  // with Echoed Pilgrimage too: 105 pulls + 2,260 silver more, from 30 Nov
+  const both = bankByDay({ ...plan, oneOffs: { ...plan.oneOffs, pilgrimage: true } }, defaultIncome(), 0);
   assertClose(both[0] - banks[0], 116.3, 1e-9, "Echoed Pilgrimage");
   assert.deepEqual(defaultPlan().oneOffs, { oath: true, archives: false, pilgrimage: false });
-  // typed in on 5 Dec: the days before have ended, that day holds what you typed
-  const later = bankByDay(plan, defaultIncome(), 5);
-  assert.equal(later[4], null);
-  assert.equal(later[5], 105);
-  assertClose(later[7], 105 + 1 + 2.5, 1e-12, "7 Dec: two dailies and the weekly");
 });
 
-test("levels: Tulu's second rerun starts from the first's goal, while it hasn't ended", () => {
+test("dates: 30 Nov is day 0", () => {
+  assert.equal(dayOf(new Date(2026, 10, 30, 23, 59)), 0);
+  assert.equal(dayOf(new Date(2026, 10, 27)), -3);
+});
+
+test("levels: Tulu's second rerun starts from the first's goal", () => {
   const plan = defaultPlan();
   plan.now.char.Tulu = 1;
   plan.goals[0].char = 4;
   plan.goals[34].char = 8;
-  assert.equal(levelBefore(plan, "char", 34, -3), 4);
-  assert.equal(copiesOn(plan, "char", 0, -3), 3);
-  assert.equal(copiesOn(plan, "char", 34, -3), 4);
-  // after the first one ended, only what you have now counts
-  assert.equal(copiesOn(plan, "char", 34, 2), 7);
-  assert.equal(copiesOn(plan, "char", 0, 2), 0);
-  const q = planQuery(plan, defaultIncome(), 2);
-  assert.equal(q.first, 2);
-  assert.equal(q.days.length, 33);
-  assert.deepEqual(q.banners.filter((b) => b.copies).map((b) => [b.at, b.type, b.copies]), [[34, "char", 7]]);
+  assert.equal(levelBefore(plan, "char", 34), 4);
+  assert.equal(copiesOn(plan, "char", 0), 3);
+  assert.equal(copiesOn(plan, "char", 34), 4);
+  const q = planQuery(plan, defaultIncome(), 5); // any date: every day can be planned
+  assert.equal(q.first, 0);
+  assert.equal(q.days.length, 35);
+  assert.deepEqual(q.banners.filter((b) => b.copies).map((b) => [b.at, b.type, b.copies]), [[0, "char", 3], [34, "char", 4]]);
 });
 
 test("links and saved plans: round trip, bad values refused", () => {
