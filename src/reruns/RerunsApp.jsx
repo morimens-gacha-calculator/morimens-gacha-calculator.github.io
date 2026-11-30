@@ -68,7 +68,8 @@ export default function RerunsApp({ onGo }) {
   const [view, setViewState] = useState(() => { try { return localStorage.getItem(VIEW_KEY) === "compact" ? "compact" : "full"; } catch { return "full"; } });
   const setView = (v) => { setViewState(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* no storage */ } };
   useEffect(() => { savePlan(plan); }, [plan]);
-  // the income from the Pull income page, and today's date: read again when you come back here
+  // the income from the Pull income page, and today's date (income is counted from today on):
+  // read again when you come back here
   const [income, setIncome] = useState(() => loadIncome());
   const [today, setToday] = useState(() => dayOf(new Date()));
   useEffect(() => {
@@ -111,7 +112,7 @@ export default function RerunsApp({ onGo }) {
     const parts = rerunsShare(plan, query, result, income, today, T);
     // the card is drawn from the plan, so it doesn't depend on which view is open
     let image = null;
-    try { image = await shareCardImage(parts, { plan, today, T, portrait }); } catch { /* no card image then */ }
+    try { image = await shareCardImage(parts, { plan, T, portrait }); } catch { /* no card image then */ }
     const code = encodePlan(plan);
     const { origin, pathname, search } = window.location;
     const url = (await postShortLink({ calc: "reruns", code, title: parts.title, detail: parts.detail, image })) ?? `${origin}${pathname}${search}#r=${code}`;
@@ -133,17 +134,17 @@ export default function RerunsApp({ onGo }) {
           <Notices shareMsg={shareMsg} clearShare={clearShare}
             canUndo={!!undo} undoText={undo?.text} onUndo={() => { setPlan(undo.plan); setUndo(null); }} onDismissUndo={() => setUndo(null)}
             linkError={linkError} onDismissError={() => setLinkError(false)} />
-          {today >= DAYS ? <p className="s-hint rr-over">{R.over}</p> : view === "compact" ? (
-            <CompactPlan plan={plan} query={query} result={result} banks={banks} today={today} />
+          {view === "compact" ? (
+            <CompactPlan plan={plan} query={query} result={result} banks={banks} />
           ) : (
             <>
               <div className="app-layout">
-                <BankCard plan={plan} setPlan={setPlan} income={income} today={today} onGo={onGo} />
+                <BankCard plan={plan} setPlan={setPlan} income={income} onGo={onGo} />
                 <div className="s-side">
                   <AnswerCard plan={plan} query={query} result={result} busy={busy} banks={banks} today={today} />
                 </div>
               </div>
-              <Calendar plan={plan} setPlan={setPlan} query={query} result={result} today={today} onClear={clearGoals} />
+              <Calendar plan={plan} setPlan={setPlan} query={query} result={result} onClear={clearGoals} />
             </>
           )}
         </section>
@@ -154,7 +155,7 @@ export default function RerunsApp({ onGo }) {
 }
 
 // ── Left: what you hold now, your pity, your income and the event's rewards ──
-function BankCard({ plan, setPlan, income, today, onGo }) {
+function BankCard({ plan, setPlan, income, onGo }) {
   const T = useContextT();
   const R = T.reruns;
   const L = T.numberLocale;
@@ -204,10 +205,11 @@ function BankCard({ plan, setPlan, income, today, onGo }) {
         <span className="field-label rr-label">{R.giftsTitle(fmtDate(dateOf(0), L))}</span>
         <div className="rr-gifts">
           {ONE_OFFS.map((o) => (
-            <label key={o.key} className={`rr-gift ${today >= o.day ? "is-past" : ""}`}>
-              <input type="checkbox" checked={plan.oneOffs[o.key]} disabled={today >= o.day}
+            <label key={o.key} className="rr-gift">
+              <input type="checkbox" checked={plan.oneOffs[o.key]}
                 onChange={(e) => setPlan((p) => ({ ...p, oneOffs: { ...p.oneOffs, [o.key]: e.target.checked } }))} />
               <span className="rr-gift-name">{R.gifts[o.key]}</span>
+              {R.giftHelp[o.key] && <HelpButton label={R.gifts[o.key]} text={R.giftHelp[o.key]} />}
               {o.paid && <img className="inc-paid" src={icon("silver-prime")} alt={T.income.paid} title={T.income.paid} />}
               <span className="rr-gift-value">{giftValue(o, R, L)}</span>
             </label>
@@ -251,12 +253,33 @@ function AnswerCard({ plan, query, result, busy, banks, today }) {
           {copies > 0 && lastDay && <div className="s-stat"><dt>{R.statLeft(fmtDate(dateOf(DAYS - 1), L))}</dt><dd>{int(lastDay.p50, L)}</dd><span className="s-stat-sub">{R.range(int(lastDay.p10, L), int(lastDay.p90, L))}</span></div>}
         </dl>
       )}
-      {result && <BankChart query={query} result={result} banks={banks} plan={plan} today={today} />}
+      {result && <BankChart query={query} result={result} banks={banks} today={today} />}
     </section>
   );
 }
 
-function BankChart({ query, result, banks }) {
+// A dashed line at today's date, with its label (when today is within the reruns)
+const todayLine = {
+  id: "rrToday",
+  afterDatasetsDraw(chart, _args, opts) {
+    if (opts?.day == null) return;
+    const x = chart.scales.x.getPixelForValue(opts.day);
+    const { top, bottom, left, right } = chart.chartArea;
+    if (!(x >= left && x <= right)) return;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.strokeStyle = opts.color; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, bottom); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = opts.color; ctx.font = `600 12px ${opts.font}`; ctx.textBaseline = "top";
+    const w = ctx.measureText(opts.label).width;
+    ctx.textAlign = x + 6 + w > right ? "right" : "left";
+    ctx.fillText(opts.label, ctx.textAlign === "right" ? x - 6 : x + 6, top + 4);
+    ctx.restore();
+  },
+};
+
+function BankChart({ query, result, banks, today }) {
   const T = useContextT();
   const R = T.reruns;
   const L = T.numberLocale;
@@ -280,7 +303,7 @@ function BankChart({ query, result, banks }) {
     <div className="chart-wrapper is-simple">
       <div className="chart-toolbar"><span className="field-label">{R.chartTitle}</span></div>
       <div className="chart-container rr-chart">
-        <Line data={{ datasets: data.datasets }}
+        <Line data={{ datasets: data.datasets }} plugins={[todayLine]}
           options={{
             responsive: true, maintainAspectRatio: false, animation: false, parsing: false, normalized: true,
             interaction: { mode: "index", intersect: false },
@@ -291,6 +314,7 @@ function BankChart({ query, result, banks }) {
               y: yAxis(phone, data.Cs, (v) => Math.round(v).toLocaleString(L), { min: 0 }),
             },
             plugins: {
+              rrToday: { day: today >= data.min && today <= data.max ? today : null, label: R.today, color: data.Cs.tick, font: getComputedStyle(document.documentElement).getPropertyValue("--font") || "system-ui, sans-serif" },
               legend: { display: true, position: "bottom", labels: { boxWidth: 14, boxHeight: 3, color: data.Cs.tick, filter: (it) => it.text !== R.lineLow } },
               tooltip: {
                 filter: (it) => it.dataset.label !== R.lineLow,
@@ -312,7 +336,7 @@ function BankChart({ query, result, banks }) {
 }
 
 // ── Under them: the rerun days ──
-function Calendar({ plan, setPlan, query, result, today, onClear }) {
+function Calendar({ plan, setPlan, query, result, onClear }) {
   const T = useContextT();
   const R = T.reruns;
   const L = T.numberLocale;
@@ -336,15 +360,13 @@ function Calendar({ plan, setPlan, query, result, today, onClear }) {
       <div className="rr-cal">
         {WEEK.map((wd) => <span key={wd} className="rr-wd" aria-hidden="true">{new Date(2026, 10, 29 + (wd || 7)).toLocaleDateString(L, { weekday: "short" })}</span>)}
         {CHARACTERS.map((name, day) => {
-          const past = day < today;
-          const copies = KINDS.map((k) => copiesOn(plan, k, day, today));
-          const repeat = CHARACTERS.indexOf(name) !== day && CHARACTERS.indexOf(name) >= today;
+          const copies = KINDS.map((k) => copiesOn(plan, k, day));
+          const repeat = CHARACTERS.indexOf(name) !== day;
           return (
-            <div key={day} className={`rr-tile ${past ? "is-past" : copies.some(Boolean) ? "is-planned" : ""}`}>
+            <div key={day} className={`rr-tile ${copies.some(Boolean) ? "is-planned" : ""}`}>
               <div className="rr-por">
                 <img src={portrait(name)} alt="" loading="lazy" />
                 <span className="rr-date">{fmtDate(dateOf(day), L, true)}</span>
-                {past && <span className="rr-ended">{R.ended}</span>}
               </div>
               <div className="rr-body">
                 <b className="rr-name">{name}</b>
@@ -352,7 +374,7 @@ function Calendar({ plan, setPlan, query, result, today, onClear }) {
                   <span className="rr-lv-head">{R.now}</span>
                   <span className="rr-lv-head">{R.goal}</span>
                   {KINDS.map((kind, ki) => {
-                    const before = levelBefore(plan, kind, day, today);
+                    const before = levelBefore(plan, kind, day);
                     const goal = Math.max(before, plan.goals[day][kind]);
                     const chance = chanceOf(day, kind);
                     return (
@@ -366,12 +388,12 @@ function Calendar({ plan, setPlan, query, result, today, onClear }) {
                             </span>
                           )}
                         </span>
-                        <select className="select rr-sel" value={repeat ? before : plan.now[kind][name]} disabled={past || repeat}
+                        <select className="select rr-sel" value={repeat ? before : plan.now[kind][name]} disabled={repeat}
                           title={repeat ? R.fromEarlier : undefined}
                           aria-label={`${name}, ${R.kinds[kind]}: ${R.now}`} onChange={(e) => setLevel(kind, day, "now", Number(e.target.value))}>
                           {LEVELS.map((l, i) => <option key={i} value={i}>{l}</option>)}
                         </select>
-                        <select className={`select rr-sel ${copies[ki] ? "is-set" : ""}`} value={goal} disabled={past}
+                        <select className={`select rr-sel ${copies[ki] ? "is-set" : ""}`} value={goal}
                           aria-label={`${name}, ${R.kinds[kind]}: ${R.goal}`} onChange={(e) => setLevel(kind, day, "goal", Number(e.target.value))}>
                           {LEVELS.map((l, i) => <option key={i} value={i} disabled={i < before}>{l}</option>)}
                         </select>
@@ -397,19 +419,19 @@ function planSummary(query, result, banks, T) {
   if (!copies) return R.compact.summaryNone(int(banks[DAYS - 1], L), fmtDate(dateOf(DAYS - 1), L));
   return R.compact.summary(int(copies, L), int(days, L), result ? pct(result.chance, L) : "…");
 }
-function CompactPlan({ plan, query, result, banks, today }) {
+function CompactPlan({ plan, query, result, banks }) {
   const T = useContextT();
   const R = T.reruns, C = R.compact;
   const L = T.numberLocale;
   const summary = planSummary(query, result, banks, T);
   const [note, setNote] = useState(null); // { ok, text? }
   const copy = async () => {
-    const text = planText(plan, today, T, summary);
+    const text = planText(plan, T, summary);
     try { await navigator.clipboard.writeText(text); setNote({ ok: true }); }
     catch { setNote({ ok: false, text }); }
   };
   const save = async () => {
-    const blob = await planImage({ plan, today, T, summary, portrait });
+    const blob = await planImage({ plan, T, summary, portrait });
     if (blob) download(`${fileName(C.fileName)}.jpg`, blob);
   };
   return (
@@ -431,29 +453,26 @@ function CompactPlan({ plan, query, result, banks, today }) {
       <div className="rr-mini">
         {WEEK.map((wd) => <span key={wd} className="rr-wd" aria-hidden="true">{new Date(2026, 10, 29 + (wd || 7)).toLocaleDateString(L, { weekday: "short" })}</span>)}
         {CHARACTERS.map((name, day) => {
-          const past = day < today;
-          const planned = KINDS.filter((k) => copiesOn(plan, k, day, today) > 0);
+          const planned = KINDS.filter((k) => copiesOn(plan, k, day) > 0);
           return (
-            <div key={day} className={`rr-mt ${past ? "is-past" : planned.length ? "is-planned" : ""}`}>
+            <div key={day} className={`rr-mt ${planned.length ? "is-planned" : ""}`}>
               <div className="rr-por">
                 <img src={portrait(name)} alt="" loading="lazy" />
                 <span className="rr-date">{fmtDate(dateOf(day), L)}</span>
               </div>
               <span className="rr-mt-name">{name}</span>
-              {past ? <span className="rr-mt-lv">{R.ended}</span> : (
-                <span className="rr-mt-cols">
-                  {KINDS.map((k) => {
-                    const from = LEVELS[levelBefore(plan, k, day, today)];
-                    const on = planned.includes(k);
-                    return (
-                      <span key={k} className={`rr-mt-col ${on ? "" : "is-off"}`}>
-                        <span className="rr-mt-k">{R.kindsShort[k]}</span>
-                        <span className="rr-mt-v">{on ? <>{from}{"\u2009→\u2009"}<b>{LEVELS[plan.goals[day][k]]}</b></> : from}</span>
-                      </span>
-                    );
-                  })}
-                </span>
-              )}
+              <span className="rr-mt-cols">
+                {KINDS.map((k) => {
+                  const from = LEVELS[levelBefore(plan, k, day)];
+                  const on = planned.includes(k);
+                  return (
+                    <span key={k} className={`rr-mt-col ${on ? "" : "is-off"}`}>
+                      <span className="rr-mt-k">{R.kindsShort[k]}</span>
+                      <span className="rr-mt-v">{on ? <>{from}{"\u2009→\u2009"}<b>{LEVELS[plan.goals[day][k]]}</b></> : from}</span>
+                    </span>
+                  );
+                })}
+              </span>
             </div>
           );
         })}
@@ -478,12 +497,12 @@ export function rerunsShare(plan, query, result, income, today, T) {
   const copies = query.banners.reduce((a, b) => a + b.copies, 0);
   const end = fmtDate(dateOf(DAYS - 1), L);
   const banks = bankByDay(plan, income, today);
-  const gifts = ONE_OFFS.filter((o) => plan.oneOffs[o.key] && o.day > today).map((o) => R.gifts[o.key]);
+  const gifts = ONE_OFFS.filter((o) => plan.oneOffs[o.key]).map((o) => R.gifts[o.key]);
   const setup = [S.now(int(plan.pulls, L), int(plan.silver, L))];
   const { char: c, wheel: w } = plan.pity;
   if (c.k || c.l || w.k || w.l) setup.push(S.pity(c.k, c.l, w.k, w.l));
   setup.push(S.income((Math.round(incomeTotals(income).perDay.pulls * 100) / 100).toLocaleString(L), gifts.join(", ")));
-  setup.push(...planLines(plan, today, T));
+  setup.push(...planLines(plan, T));
   const last = result?.days?.[result.days.length - 1];
   const headline = copies && result ? S.headline(pct(result.chance, L), int(copies, L)) : S.headlineNone(int(banks[DAYS - 1], L), end);
   const extra = copies && result && last ? [S.cost(int(result.spent, L)), S.left(end, int(last.p50, L), int(last.p10, L), int(last.p90, L))] : [];
