@@ -167,11 +167,11 @@ function BankCard({ plan, setPlan, income, onGo }) {
       <div className="rr-bank-row">
         <label className="field">
           <span className="field-label rr-label"><Icon name="limited-pull" />{R.pulls}</span>
-          <NumberInput className="custom-input" value={plan.pulls} min={0} max={1e6} onChange={(v) => setPlan((p) => ({ ...p, pulls: v }))} />
+          <NumberInput className="custom-input" expr value={plan.pulls} min={0} max={1e6} onChange={(v) => setPlan((p) => ({ ...p, pulls: v }))} />
         </label>
         <label className="field">
           <span className="field-label rr-label"><Icon name="silver" />{R.silver}</span>
-          <NumberInput className="custom-input" value={plan.silver} min={0} max={1e8} onChange={(v) => setPlan((p) => ({ ...p, silver: v }))} />
+          <NumberInput className="custom-input" expr value={plan.silver} min={0} max={1e8} onChange={(v) => setPlan((p) => ({ ...p, silver: v }))} />
         </label>
       </div>
 

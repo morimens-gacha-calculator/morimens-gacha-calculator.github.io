@@ -211,6 +211,9 @@ Pull income after today (a source that comes every N days comes on 30 Nov and ev
 it) and the event's rewards on 30 Nov (Sleepless Oath, Premium Archives, Echoed Pilgrimage Arc 2
 chapter 7).
 
+The pulls and silver fields take arithmetic (`100 + 200`, `15 × 160 - 40`, `(3 + 4) * 10`, `2^10`), worked out by
+`src/expr.js`, a small parser (never run as code); any `NumberInput` can take it with `expr`.
+
 `src/reruns/engine.js` works it out exactly: on each banner you pull until the goal is met or the
 pulls held that day run out, characters first, then wheels. Character banners share pity and the
 guarantee, and wheel banners likewise, so the state carried from banner to banner is the pulls spent,

@@ -82,7 +82,7 @@ export default {
     working: "Working it out…",
     cleared: "Goals cleared",
     bankTitle: "Your bank now",
-    bankHelp: "What you hold right now. Your income from the Pull income page is counted from today on, today's included, each source on its own days (one that comes every N days comes on 30 Nov and every N days around it). Getting the starting bank right is up to you: if you've already collected some of today's income, leave it out of what you type so it isn't counted twice. The rewards you tick come on 30 Nov; untick any that are already in your bank. Every day can be planned, whatever the date. Silver counts as limited pulls, 200 each; standard pulls aren't counted.",
+    bankHelp: "What you hold right now. You can type arithmetic in both fields, like 1200 + 350 or 15 × 160: it's worked out for you. Your income from the Pull income page is counted from today on, today's included, each source on its own days (one that comes every N days comes on 30 Nov and every N days around it). Getting the starting bank right is up to you: if you've already collected some of today's income, leave it out of what you type so it isn't counted twice. The rewards you tick come on 30 Nov; untick any that are already in your bank. Every day can be planned, whatever the date. Silver counts as limited pulls, 200 each; standard pulls aren't counted.",
     pulls: "Limited pulls",
     silver: "Silver",
     pityTitle: "Pity now",
